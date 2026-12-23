@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import unittest
@@ -74,6 +75,24 @@ class ReleaseTests(unittest.TestCase):
 
     def test_repository_audit(self):
         self.assertEqual(r.audit(ROOT)['policy_findings'],0)
+
+    def test_codeql_steps_must_upgrade_together(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            for name in b.files(ROOT):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, root / name)
+            workflow = root / '.github/workflows/codeql.yml'
+            original = workflow.read_text(encoding='utf-8')
+            for step in ('init', 'analyze'):
+                with self.subTest(step=step):
+                    prefix = f'github/codeql-action/{step}@'
+                    before, marker, after = original.partition(prefix)
+                    self.assertTrue(marker)
+                    changed = ('0' if after[0] != '0' else '1') + after[1:]
+                    workflow.write_text(before + marker + changed, encoding='utf-8')
+                    with self.assertRaisesRegex(ValueError, 'CodeQL'):
+                        r.audit(root)
 
     def test_own_package_smoke(self):
         result=r.smoke(ROOT)

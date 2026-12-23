@@ -47,6 +47,14 @@ def audit(root: Path) -> dict:
             for action in re.findall(r'uses:\s*([^\s]+)',content):
                 if not re.fullmatch(r'[\w./-]+@[0-9a-f]{40}',action):findings.append(name+': unpinned action')
             if 'persist-credentials: false' not in content:findings.append(name+': checkout credential persistence')
+            if name == '.github/workflows/codeql.yml':
+                # The analyze step reads the version-specific config written by init.
+                pins = re.findall(
+                    r'(?m)^[ \t]*(?:-[ \t]+)?uses:[ \t]+github/codeql-action/(init|analyze)@([0-9a-f]{40})(?=\s|$)',
+                    content,
+                )
+                if {step for step, _ in pins} != {'init', 'analyze'} or len({sha for _, sha in pins}) != 1:
+                    findings.append(name + ': CodeQL init and analyze must share one pinned SHA')
     version=(root/'VERSION').read_text().strip();skill=(root/'SKILL.md').read_text()
     if not re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\.\d+)?',version):findings.append('Invalid version')
     if 'version: "'+version+'"' not in skill or '\nlicense: MIT\n' not in skill:findings.append('Skill metadata mismatch')
