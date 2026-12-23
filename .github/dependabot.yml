@@ -5,3 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # CodeQL init and analyze share version-specific configuration.
+    groups:
+      codeql-actions:
+        applies-to: version-updates
+        patterns: ["github/codeql-action/*"]
+      codeql-actions-security:
+        applies-to: security-updates
+        patterns: ["github/codeql-action/*"]
